@@ -170,6 +170,8 @@ sources through the public reader and adds official catalog policy. The OCI
 preflight verifies each exact recommendation and architecture digest against its
 registry before publication. Generated outputs are deterministic and committed.
 
+Before publishing a changed Host recommendation, a separate read-only runner builds a pinned, published Redeven commit that supports the current template format. Its ordinary Host installer, template startup command and health check must succeed for the staged exact npm version. Only the original candidate patch can proceed to publication; no installed packages or credentials are shared with the write-enabled job.
+
 The daily/manual reviewed-release watcher checks official npm and OCI upstream
 releases, validates candidates, then atomically fast-forwards main and publishes
 an immutable Go module tag through `scripts/publish_catalog.sh`. It never moves

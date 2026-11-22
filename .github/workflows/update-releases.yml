@@ -6,7 +6,7 @@ on:
   workflow_dispatch: {}
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: service-template-release-updates
@@ -15,6 +15,10 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+      host_changed: ${{ steps.commit.outputs.host_changed }}
+      base: ${{ steps.worktree.outputs.base }}
     timeout-minutes: 20
     env:
       GOWORK: 'off'
@@ -78,14 +82,19 @@ jobs:
           git add catalog.go internal/cataloggen/generate.go templates dist
           git commit -m 'fix(catalog): refresh deepseek harness releases'
           test -z "$(git status --porcelain)"
+          base=${{ steps.worktree.outputs.base }}
+          git diff --binary "$base" HEAD > "$RUNNER_TEMP/candidate.patch"
+          if ! git diff --quiet "$base" HEAD -- templates/deepseek-harness-host; then
+            echo 'host_changed=true' >> "$GITHUB_OUTPUT"
+          fi
           echo 'changed=true' >> "$GITHUB_OUTPUT"
 
-      - name: Fast-forward main and publish the immutable tag atomically
+      - uses: actions/upload-artifact@v4
         if: steps.commit.outputs.changed == 'true'
-        env:
-          BASE: ${{ steps.worktree.outputs.base }}
-          BRANCH: ${{ steps.worktree.outputs.branch }}
-        run: bash scripts/publish_catalog.sh "$BASE" "$BRANCH"
+        with:
+          name: catalog-candidate
+          path: ${{ runner.temp }}/candidate.patch
+          retention-days: 1
 
       - name: Report no-op
         if: steps.commit.outputs.changed == 'false'
@@ -105,3 +114,80 @@ jobs:
         run: |
           git worktree remove --force "$WORKTREE"
           git branch -D "$BRANCH"
+
+  smoke:
+    needs: update
+    if: needs.update.outputs.host_changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.update.outputs.base }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: catalog-candidate
+          path: ${{ runner.temp }}
+      - uses: actions/checkout@v5
+        with:
+          repository: floegence/redeven
+          ref: b95ef5f47324e1773775144ec859c39b925c915b
+          path: runtime
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: runtime/go.mod
+          cache: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: runtime/.node-version
+      - name: Build the pinned production Host installer
+        working-directory: runtime
+        env:
+          GOWORK: 'off'
+        run: |
+          corepack enable
+          ./scripts/build_assets.sh
+          go build -o "$RUNNER_TEMP/redeven" ./cmd/redeven
+      - name: Start the exact candidate with the production Host installer
+        run: |
+          git apply "$RUNNER_TEMP/candidate.patch"
+          bash scripts/smoke_host_release.sh "$RUNNER_TEMP/redeven" templates/deepseek-harness-host/redeven-service-template.json
+
+  publish:
+    needs: [update, smoke]
+    if: ${{ !cancelled() && needs.update.result == 'success' && needs.update.outputs.changed == 'true' && (needs.smoke.result == 'success' || (needs.update.outputs.host_changed != 'true' && needs.smoke.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+      - uses: actions/download-artifact@v4
+        with:
+          name: catalog-candidate
+          path: ${{ runner.temp }}
+      - name: Publish only the qualified patch against its original base
+        env:
+          BASE: ${{ needs.update.outputs.base }}
+          GOWORK: 'off'
+        run: |
+          test "$(git rev-parse HEAD)" = "$BASE"
+          branch="codex/automation/catalog-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          candidate="$RUNNER_TEMP/catalog"
+          git worktree add -b "$branch" "$candidate" "$BASE"
+          git -C "$candidate" apply --index "$RUNNER_TEMP/candidate.patch"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C "$candidate" commit -m 'fix(catalog): refresh deepseek harness releases'
+          bash scripts/publish_catalog.sh "$BASE" "$branch"
