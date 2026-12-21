@@ -132,7 +132,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           repository: floegence/redeven
-          ref: b95ef5f47324e1773775144ec859c39b925c915b
+          ref: 6b709e139bd32ff533742ec0fdfd872d21dddb27
           path: runtime
           persist-credentials: false
       - uses: actions/setup-go@v6
@@ -147,7 +147,7 @@ jobs:
         env:
           GOWORK: 'off'
         run: |
-          corepack enable
+          bash scripts/setup_ci_pnpm.sh
           ./scripts/build_assets.sh
           go build -o "$RUNNER_TEMP/redeven" ./cmd/redeven
       - name: Start the exact candidate with the production Host installer
