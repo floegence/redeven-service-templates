@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-const Version = "v0.8.14"
+const Version = "v0.8.15"
 
 //go:embed dist/catalog.bundle.json
 var bundle []byte
