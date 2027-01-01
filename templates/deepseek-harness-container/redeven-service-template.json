@@ -2,8 +2,8 @@
   "schema_version": 4,
   "template_id": "deepseek-harness-container",
   "service_family_id": "deepseek-harness-container",
-  "recommended_version": "0.4.1-alpha.1-r1-ungoogled.1",
-  "revision": 43,
+  "recommended_version": "0.4.1-alpha.1-r2-ungoogled.1",
+  "revision": 44,
   "sort_order": 20,
   "developer_preview": true,
   "disk_bytes": 2147483648,
@@ -12,7 +12,7 @@
   "deployment": "container",
   "container_mode": "single",
   "default_access_mode": "desktop_loopback",
-  "platform_artifacts": {"linux-amd64":"ghcr.io/runzhliu/deepseek-harness:0.4.1-alpha.1-r1-ungoogled.1@sha256:45adce0b9150d8ebbbdf21e2cbf82a294216d16188ebc1e357cb01221288f20a","linux-arm64":"ghcr.io/runzhliu/deepseek-harness:0.4.1-alpha.1-r1-ungoogled.1@sha256:f8b900c26bdbf386317fdff77c76ffe68c58a0539cd6e6596bde0d6ca60267ba"},
+  "platform_artifacts": {"linux-amd64":"ghcr.io/runzhliu/deepseek-harness:0.4.1-alpha.1-r2-ungoogled.1@sha256:9a4454b2ededdc4426bd9f14ce8981380e61d22e06cde5cf64a5b1702f77a9f2","linux-arm64":"ghcr.io/runzhliu/deepseek-harness:0.4.1-alpha.1-r2-ungoogled.1@sha256:f3fa68c718851ab6b6cf0172709aaea35f07d4c9f5f85f931b6ec700533524cb"},
   "release_discovery": {
     "source": "oci"
   },
